@@ -76,6 +76,7 @@ The styles and script are injected into every HTML page that renders a component
 | `#[Layout]`, `#[Title]` | `Layout() string`, `Title() string`. The layout receives `livewire.PageLayout` and prints `{{.Slot}}`. |
 | `WithFileUploads`, `TemporaryUploadedFile` | `*livewire.TemporaryUpload` and `[]*livewire.TemporaryUpload` properties: signed upload URLs, `Store`/`StoreAs` onto a disk, `TemporaryURL` previews, removal, cleanup after a day. It implements `validation.File`, so `rule.File`, `rule.Mimes`, and `rule.Max` check it. |
 | Nested components | `{{livewire "name" ...}}` in a component's view. Children keep their own state: on the parent's updates they render as stubs, as in PHP. |
+| Dynamic components | `StateHolder`, `MethodCaller`, `ViewDataProvider`, and `RulesProvider`, with `livewire.CallFunc` and `livewire.RenderTemplate`, let a component keep its state and actions outside its own fields and methods, as Volt's functional components do. |
 | Synthesizers | Built in for primitives, slices, arrays, maps, structs, pointers, `time.Time`, `json.Marshaler`/`TextMarshaler` types, and uploads. Others implement `livewire.Synthesizer` and go in `Config.Synthesizers`. |
 
 ## Configuration
