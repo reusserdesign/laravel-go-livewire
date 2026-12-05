@@ -25,6 +25,7 @@ var testComponents = []livewire.Definition{
 	livewire.Define[Uploader]("uploader"),
 	livewire.Define[ShowPost]("posts.show"),
 	livewire.Define[Effects]("effects"),
+	livewire.Define[Dynamic]("dynamic"),
 }
 
 var testViews = fstest.MapFS{

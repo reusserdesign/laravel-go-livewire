@@ -2,6 +2,7 @@ package livewire_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"html/template"
 	"strings"
@@ -346,4 +347,39 @@ func (c *Effects) Exception(_ context.Context, err error) error {
 	}
 
 	return err
+}
+
+// DynamicState is the state of Dynamic, which keeps it outside its own
+// fields, as Volt's components do.
+type DynamicState struct {
+	Total int `json:"total"`
+}
+
+// Dynamic exercises the extension points.
+type Dynamic struct {
+	livewire.Component
+	state DynamicState
+}
+
+func (c *Dynamic) LivewireState() any { return &c.state }
+
+func (c *Dynamic) LivewireCall(ctx context.Context, method string, params []json.RawMessage) (any, bool, error) {
+	if method != "add" {
+		return nil, false, nil
+	}
+	result, err := livewire.CallFunc(ctx, func(ctx context.Context, s *DynamicState, n int) int {
+		s.Total += n
+
+		return s.Total
+	}, []any{&c.state}, params)
+
+	return result, true, err
+}
+
+func (c *Dynamic) LivewireViewData(context.Context) (any, error) {
+	return map[string]any{"total": c.state.Total}, nil
+}
+
+func (c *Dynamic) Render(ctx context.Context) (template.HTML, error) {
+	return livewire.RenderTemplate(ctx, `<p>Total {{.total}}</p>`, map[string]any{"total": c.state.Total})
 }

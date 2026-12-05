@@ -271,3 +271,14 @@ func TestUnknownComponent(t *testing.T) {
 		PostJSON(client.Route("livewire.testing.mount"), map[string]any{"name": "nope"}).
 		AssertStatus(500)
 }
+
+func TestExtensionPoints(t *testing.T) {
+	livewiretest.Test(t, newApp(t), "dynamic").
+		AssertSee("Total 0").
+		Call("add", "4").
+		AssertReturned(4).
+		AssertSet("total", 4).
+		AssertSee("Total 4").
+		Call("missing").
+		AssertStatus(500)
+}
