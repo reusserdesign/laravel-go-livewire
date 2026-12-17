@@ -1,6 +1,8 @@
 package livewire_test
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"go.laravel.com/laraveltest"
@@ -339,4 +341,24 @@ func TestErrorBagHelpers(t *testing.T) {
 		AssertHasNoErrors("info", "other").
 		Call("clearErrors").
 		AssertHasNoErrors()
+}
+
+func TestThePackageDescribesItself(t *testing.T) {
+	client := newApp(t)
+	lw := livewire.From(client.Context())
+	if !lw.Has("counter") || lw.Has("nope") || !slices.Contains(lw.Names(), "posts.create") || !slices.IsSorted(lw.Names()) {
+		t.Fatalf("components = %v", lw.Names())
+	}
+	if lw.Config().Prefix != "/livewire" || lw.ViewFor("posts.create") != "livewire.posts.create" {
+		t.Fatalf("prefix %q, view %q", lw.Config().Prefix, lw.ViewFor("posts.create"))
+	}
+	script := lw.ScriptConfig(`a"b`)
+	if !strings.Contains(script, `"csrf":"a\"b"`) || !strings.Contains(script, `"uri":"/livewire/update"`) || !strings.Contains(script, `"progressBar":""`) {
+		t.Fatalf("script config = %s", script)
+	}
+
+	quiet := livewire.From(newApp(t, laraveltest.Env(map[string]string{"LIVEWIRE_NAVIGATE_SHOW_PROGRESS_BAR": "false"})).Context())
+	if !strings.Contains(quiet.ScriptConfig(""), `"progressBar":"data-no-progress-bar"`) {
+		t.Fatalf("script config = %s", quiet.ScriptConfig(""))
+	}
 }
