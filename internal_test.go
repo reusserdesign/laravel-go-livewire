@@ -1,6 +1,7 @@
 package livewire
 
 import (
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -97,5 +98,72 @@ func TestProtectedMethods(t *testing.T) {
 	}
 	if protectedMethod("Save") {
 		t.Error("Save is protected")
+	}
+}
+
+// The browser sends wire:model values as strings, numbers, and booleans
+// regardless of the property's type, so each conversion accepts what an
+// input element can send and refuses what would lose information.
+func TestInputConversions(t *testing.T) {
+	bools := map[any]bool{true: true, "on": true, " YES ": true, "1": true, "": false, "off": false, "no": false, json.Number("0"): false, json.Number("2"): true, 0.0: false, 1.5: true, int64(0): false, 3: true}
+	for in, want := range bools {
+		if got, err := toBool(in); err != nil || got != want {
+			t.Errorf("toBool(%#v) = %v, %v; want %v", in, got, err, want)
+		}
+	}
+	for _, bad := range []any{"maybe", []any{}, nil} {
+		if _, err := toBool(bad); err == nil {
+			t.Errorf("toBool(%#v) didn't fail", bad)
+		}
+	}
+
+	ints := map[any]int64{json.Number("7"): 7, json.Number("7.0"): 7, 4.0: 4, int64(-3): -3, 9: 9, true: 1, false: 0, " 12 ": 12, "": 0, "5.0": 5}
+	for in, want := range ints {
+		if got, err := toInt(in, 64); err != nil || got != want {
+			t.Errorf("toInt(%#v) = %v, %v; want %v", in, got, err, want)
+		}
+	}
+	for _, bad := range []any{json.Number("1.5"), 2.5, "1.5", "abc", []any{}} {
+		if _, err := toInt(bad, 64); err == nil {
+			t.Errorf("toInt(%#v) didn't fail", bad)
+		}
+	}
+	if _, err := toInt("128", 8); err == nil {
+		t.Error("toInt didn't refuse a value out of range for int8")
+	}
+	if n, err := toInt("-128", 8); err != nil || n != -128 {
+		t.Errorf("toInt(-128, 8) = %v, %v", n, err)
+	}
+
+	floats := map[any]float64{json.Number("1.5"): 1.5, 2.5: 2.5, int64(2): 2, 3: 3, true: 1, false: 0, " 0.25 ": 0.25, "": 0}
+	for in, want := range floats {
+		if got, err := toFloat(in); err != nil || got != want {
+			t.Errorf("toFloat(%#v) = %v, %v; want %v", in, got, err, want)
+		}
+	}
+	for _, bad := range []any{"abc", []any{}} {
+		if _, err := toFloat(bad); err == nil {
+			t.Errorf("toFloat(%#v) didn't fail", bad)
+		}
+	}
+
+	strs := map[any]string{"a": "a", json.Number("1.50"): "1.50", true: "1", false: "", 0.5: "0.5", 3.0: "3", int64(42): "42", 7: "7"}
+	for in, want := range strs {
+		if got := toString(in); got != want {
+			t.Errorf("toString(%#v) = %q; want %q", in, got, want)
+		}
+	}
+
+	if list, err := toList([]any{"a"}); err != nil || !reflect.DeepEqual(list, []any{"a"}) {
+		t.Errorf("toList(list) = %v, %v", list, err)
+	}
+	// A sparse list arrives as an object keyed by index.
+	if list, err := toList(map[string]any{"2": "c", "0": "a"}); err != nil || !reflect.DeepEqual(list, []any{"a", nil, "c"}) {
+		t.Errorf("toList(object) = %#v, %v", list, err)
+	}
+	for _, bad := range []any{map[string]any{"x": 1}, map[string]any{"-1": 1}, map[string]any{"5000": 1}, "abc"} {
+		if _, err := toList(bad); err == nil {
+			t.Errorf("toList(%#v) didn't fail", bad)
+		}
 	}
 }
