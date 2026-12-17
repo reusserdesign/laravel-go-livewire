@@ -221,6 +221,20 @@ func TestLazyComponentsRenderAPlaceholderThenLoad(t *testing.T) {
 	test.Call("__lazyLoad", m[1]).AssertCount("items", 2)
 }
 
+// A lazy component without a Placeholder method renders the configured
+// placeholder view, or an empty div.
+func TestLazyPlaceholderViews(t *testing.T) {
+	client := newApp(t, laraveltest.Env(map[string]string{"LIVEWIRE_COMPONENT_PLACEHOLDER": "placeholders.spinner"}))
+	livewiretest.Test(t, client, "lifecycle", livewire.Params{"lazy": true, "name": "Taylor"}).
+		AssertSeeHTML(`<p x-intersect="$wire.__lazyLoad(`, `class="spinner">Hold on, </p>`).
+		AssertCount("log", 0)
+
+	test := livewiretest.Test(t, newApp(t), "lifecycle", livewire.Params{"lazy": true})
+	if !regexp.MustCompile(`^<div x-intersect="[^"]+" wire:id="[^"]+" wire:name="lifecycle"></div>$`).MatchString(test.HTML()) {
+		t.Fatalf("placeholder = %s", test.HTML())
+	}
+}
+
 func TestLazyLoadRejectsForgedParams(t *testing.T) {
 	test := livewiretest.Test(t, newApp(t), "slow")
 	test.Call("__lazyLoad", "eyJjb21wb25lbnQiOiJzbG93In0=").AssertStatus(419)

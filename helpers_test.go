@@ -42,8 +42,9 @@ var testViews = fstest.MapFS{
 {{livewire "counter" "count" 3}}
 </body>
 </html>`)},
-	"plain.html":       {Data: []byte(`<!DOCTYPE html><html><head></head><body>No components</body></html>`)},
-	"layouts/app.html": {Data: []byte(`<!DOCTYPE html><html><head><title>{{.Title}}</title></head><body><main>{{.Slot}}</main></body></html>`)},
+	"placeholders/spinner.html": {Data: []byte(`<p class="spinner">Hold on, {{.Name}}</p>`)},
+	"plain.html":                {Data: []byte(`<!DOCTYPE html><html><head></head><body>No components</body></html>`)},
+	"layouts/app.html":          {Data: []byte(`<!DOCTYPE html><html><head><title>{{.Title}}</title></head><body><main>{{.Slot}}</main></body></html>`)},
 }
 
 func newApp(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
