@@ -75,6 +75,13 @@ func TestEventSerialization(t *testing.T) {
 	if p := newEvent("x", nil).serialize()["params"]; !reflect.DeepEqual(p, []any{}) {
 		t.Fatalf("empty params = %#v", p)
 	}
+	if e.Name() != "saved" || e.Component() != "list" || e.IsSelf() || !reflect.DeepEqual(e.Params(), map[string]any{"id": 1}) {
+		t.Fatalf("accessors = %q %q %v %v", e.Name(), e.Component(), e.IsSelf(), e.Params())
+	}
+	self := newEvent("moved", []any{1, "two"}).Self()
+	if !self.IsSelf() || self.Component() != "" || !reflect.DeepEqual(self.Params(), []any{1, "two"}) || self.serialize()["self"] != true {
+		t.Fatalf("self event = %v", self.serialize())
+	}
 }
 
 func TestSignedUploadPaths(t *testing.T) {
