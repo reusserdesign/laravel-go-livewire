@@ -156,6 +156,21 @@ func TestPayloadLimits(t *testing.T) {
 	postUpdate(client, snapshot, map[string]any{"count.a.b": 1}, nil).AssertUnprocessable()
 }
 
+func TestPayloadSizeAndComponentLimits(t *testing.T) {
+	client := newApp(t, laraveltest.Env(map[string]string{
+		"LIVEWIRE_PAYLOAD_MAX_SIZE":       "2048",
+		"LIVEWIRE_PAYLOAD_MAX_COMPONENTS": "1",
+	}))
+	snapshot := snapshotFrom(t, client.Get("/mounted").AssertOK().Body)
+	postUpdate(client, snapshot, map[string]any{"count": 1}, nil).AssertOK()
+	postUpdate(client, snapshot, map[string]any{"count": strings.Repeat("9", 4096)}, nil).AssertStatus(413)
+
+	component := map[string]any{"snapshot": snapshot, "updates": map[string]any{}, "calls": []any{}}
+	client.WithHeader("X-Livewire", "1").WithHeader("Sec-Fetch-Site", "same-origin").
+		PostJSON("/livewire/update", map[string]any{"components": []any{component, component}}).
+		AssertUnprocessable()
+}
+
 func TestTheScriptIsServed(t *testing.T) {
 	client := newApp(t)
 	res := client.Get("/livewire/livewire.js?id=abc").AssertOK().AssertHeaderContains("Content-Type", "javascript")
