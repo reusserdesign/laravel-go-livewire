@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"strings"
 	"time"
 
@@ -276,6 +277,7 @@ type Uploader struct {
 	Photo  *livewire.TemporaryUpload   `json:"photo"`
 	Photos []*livewire.TemporaryUpload `json:"photos"`
 	Stored string                      `json:"stored"`
+	Info   string                      `json:"info"`
 }
 
 func (c *Uploader) Rules() validation.Rules {
@@ -291,6 +293,35 @@ func (c *Uploader) Save(ctx context.Context) error {
 		return err
 	}
 	c.Stored = path
+
+	return nil
+}
+
+// Inspect reads the photo back every way an action can.
+func (c *Uploader) Inspect(ctx context.Context) error {
+	body, err := c.Photo.Get(ctx)
+	if err != nil {
+		return err
+	}
+	file, err := c.Photo.Open()
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	opened, err := io.ReadAll(file)
+	if err != nil {
+		return err
+	}
+	stored, err := c.Photo.Store(ctx, storage.From(ctx), "/kept/")
+	if err != nil {
+		return err
+	}
+	url, err := c.Photo.TemporaryURL(ctx)
+	if err != nil {
+		return err
+	}
+	c.Stored = stored
+	c.Info = fmt.Sprintf("%s|%s|%s|%s|%t", body, opened, c.Photo.ContentType(), c.Photo.Extension(), strings.Contains(url, "/livewire/preview-file/"+c.Photo.Filename))
 
 	return nil
 }

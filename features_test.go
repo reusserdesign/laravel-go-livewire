@@ -381,3 +381,31 @@ func tinyPNG(t *testing.T) []byte {
 
 	return buf.Bytes()
 }
+
+func TestUploadsReadBackStoreAndPreview(t *testing.T) {
+	client := newApp(t, laraveltest.FakeDisk())
+	png := tinyPNG(t)
+	test := livewiretest.Test(t, client, "uploader").
+		Upload("photo", webtest.File{Name: "Pic.PNG", Content: png}).
+		Call("inspect").
+		AssertSet("info", fmt.Sprintf("%s|%s|image/png|png|true", png, png))
+	stored, _ := test.Get("stored").(string)
+	if !strings.HasPrefix(stored, "kept/") || !strings.HasSuffix(stored, ".png") {
+		t.Fatalf("stored at %q", stored)
+	}
+	if got, err := storage.From(client.Context()).Get(client.Context(), stored); err != nil || !bytes.Equal(got, png) {
+		t.Fatalf("stored file = %q, %v", got, err)
+	}
+
+	// Only images, audio, and video can be previewed.
+	livewiretest.Test(t, client, "uploader").
+		Upload("photo", webtest.File{Name: "notes.txt", Content: []byte("text")}).
+		Call("inspect").
+		AssertStatus(500)
+}
+
+func TestPreviewsOfMissingOrUnsafeFilesAreNotFound(t *testing.T) {
+	client := newApp(t, laraveltest.FakeDisk())
+	client.Get(client.TemporarySignedRoute("livewire.preview-file", 60e9, "filename", "missing.png")).AssertNotFound()
+	client.Get(client.TemporarySignedRoute("livewire.preview-file", 60e9, "filename", "notes.txt")).AssertNotFound()
+}
