@@ -3,6 +3,8 @@ package livewire_test
 import (
 	"testing"
 
+	"go.laravel.com/laraveltest"
+
 	"github.com/reusserdesign/laravel-go-livewire/livewiretest"
 
 	livewire "github.com/reusserdesign/laravel-go-livewire"
@@ -281,4 +283,60 @@ func TestExtensionPoints(t *testing.T) {
 		AssertSee("Total 4").
 		Call("missing").
 		AssertStatus(500)
+}
+
+func TestComponentsKnowThemselves(t *testing.T) {
+	livewiretest.Test(t, newApp(t), "navigator").
+		AssertSet("info", "navigator|true|true|true").
+		Call("describe").
+		AssertSet("info", "navigator|true|false|true")
+}
+
+func TestRedirects(t *testing.T) {
+	app := newApp(t)
+	test := livewiretest.Test(t, app, "navigator").
+		Call("navigate").
+		AssertRedirect("/dashboard")
+	if test.Effects()["redirectUsingNavigate"] != true {
+		t.Fatalf("effects = %v", test.Effects())
+	}
+	// A plain redirect after a navigate one isn't a navigate.
+	test = livewiretest.Test(t, app, "navigator").Call("intended").AssertRedirect("/fallback")
+	if _, ok := test.Effects()["redirectUsingNavigate"]; ok {
+		t.Fatalf("effects = %v", test.Effects())
+	}
+
+	livewiretest.Test(t, app, "navigator").
+		Call("toRoute").
+		AssertRedirectToRoute("posts.show", "hello").
+		AssertRedirect("/posts/hello")
+	livewiretest.Test(t, app, "navigator").Call("toMissingRoute").AssertStatus(500)
+}
+
+func TestRedirectIntendedUsesTheSession(t *testing.T) {
+	livewiretest.Test(t, newApp(t).WithSession(map[string]any{"url.intended": "/wanted"}), "navigator").
+		Call("intended").
+		AssertRedirect("/wanted")
+}
+
+func TestRedirectsRenderWhenConfigured(t *testing.T) {
+	app := newApp(t)
+	if _, ok := livewiretest.Test(t, app, "navigator").Call("navigate").Effects()["html"]; ok {
+		t.Fatal("a redirecting component rendered")
+	}
+	app = newApp(t, laraveltest.Env(map[string]string{"LIVEWIRE_RENDER_ON_REDIRECT": "true"}))
+	if _, ok := livewiretest.Test(t, app, "navigator").Call("navigate").Effects()["html"]; !ok {
+		t.Fatal("LIVEWIRE_RENDER_ON_REDIRECT didn't render the redirecting component")
+	}
+}
+
+// Only errors on properties persist into the snapshot, as in Livewire.
+func TestErrorBagHelpers(t *testing.T) {
+	livewiretest.Test(t, newApp(t), "navigator").
+		Call("fillErrorBag").
+		AssertSet("info", `true true false "Code is wrong." 2`).
+		AssertHasErrors("code").
+		AssertHasNoErrors("info", "other").
+		Call("clearErrors").
+		AssertHasNoErrors()
 }

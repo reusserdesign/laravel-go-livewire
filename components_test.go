@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"strings"
 	"time"
@@ -383,3 +384,42 @@ func (c *Dynamic) LivewireViewData(context.Context) (any, error) {
 func (c *Dynamic) Render(ctx context.Context) (template.HTML, error) {
 	return livewire.RenderTemplate(ctx, `<p>Total {{.total}}</p>`, map[string]any{"total": c.state.Total})
 }
+
+// Navigator redirects every way a component can, and reports what it knows
+// about itself.
+type Navigator struct {
+	livewire.Component
+	Info string `json:"info"`
+	Code string `json:"code"`
+}
+
+func (c *Navigator) Template() string { return `<div>{{.Info}}</div>` }
+
+func (c *Navigator) describe() string {
+	return fmt.Sprintf("%s|%t|%t|%t", c.Name(), c.ID() != "", c.IsMounting(), c.Request() != nil)
+}
+
+func (c *Navigator) Mount(context.Context, livewire.Params) error {
+	c.Info = c.describe()
+
+	return nil
+}
+
+func (c *Navigator) Describe() { c.Info = c.describe() }
+
+func (c *Navigator) Navigate() { c.RedirectNavigate("/dashboard") }
+
+func (c *Navigator) ToRoute() error { return c.RedirectRoute("posts.show", "hello") }
+
+func (c *Navigator) ToMissingRoute() error { return c.RedirectRoute("missing") }
+
+func (c *Navigator) Intended() { c.RedirectIntended("/fallback") }
+
+func (c *Navigator) FillErrorBag() {
+	c.SetErrors(validation.Errors{{Field: "info", Messages: []string{"Info is wrong."}}, {Field: "code", Messages: []string{"Code is wrong."}}, {Field: "other", Messages: []string{"Not a property."}}})
+	c.Info = fmt.Sprintf("%t %t %t %q", c.HasError(), c.HasError("info"), c.HasError("missing"), c.FirstError("code"))
+	c.ResetValidation("info")
+	c.Info += fmt.Sprintf(" %d", len(c.Errors()))
+}
+
+func (c *Navigator) ClearErrors() { c.ResetValidation() }
