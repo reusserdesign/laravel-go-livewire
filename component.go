@@ -39,7 +39,7 @@ type Component struct {
 	children         map[string]child
 	previousChildren map[string]child
 	parent           []string
-	keyCounter       int
+	keyCounters      map[string]int
 
 	lazyMounting  bool
 	lazyHydrating bool

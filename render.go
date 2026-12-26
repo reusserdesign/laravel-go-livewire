@@ -100,7 +100,7 @@ func (lw *Livewire) render(r *web.Request, w Wired, fallback string) (string, er
 	}
 
 	c.children = map[string]child{}
-	c.keyCounter = 0
+	c.keyCounters = map[string]int{}
 	out, err := lw.renderHTML(r, w)
 	if err != nil {
 		return "", fmt.Errorf("livewire: rendering %s: %w", c.name, err)
@@ -318,8 +318,10 @@ func (lw *Livewire) mountFromView(ctx context.Context, name string, args []any) 
 	}
 	if parent != nil {
 		if key == "" {
-			key = fmt.Sprintf("lw-%08x-%d", crc32.ChecksumIEEE([]byte(parent.name)), parent.keyCounter)
-			parent.keyCounter++
+			// Children are counted by name, so one that appears or goes away
+			// doesn't hand its key to a child of another component.
+			key = fmt.Sprintf("lw-%08x-%d", crc32.ChecksumIEEE([]byte(parent.name+"/"+name)), parent.keyCounters[name])
+			parent.keyCounters[name]++
 		}
 		if prev, ok := parent.previousChildren[key]; ok {
 			// The browser already has this child: leave a stub in its
