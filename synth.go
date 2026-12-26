@@ -399,14 +399,14 @@ func (lw *Livewire) hydrate(target reflect.Value, data any) error {
 		}
 		target.SetInt(n)
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
-		n, err := toInt(value, 64)
+		n, err := toUint(value)
 		if err != nil {
 			return err
 		}
-		if n < 0 || (t.Bits() < 64 && uint64(n) >= 1<<t.Bits()) {
+		if target.OverflowUint(n) {
 			return fmt.Errorf("livewire: %d is out of range for %s", n, t)
 		}
-		target.SetUint(uint64(n))
+		target.SetUint(n)
 	case reflect.Float32, reflect.Float64:
 		f, err := toFloat(value)
 		if err != nil {
@@ -581,16 +581,13 @@ func toInt(value any, bits int) (int64, error) {
 	case json.Number:
 		if i, err := v.Int64(); err == nil {
 			n = i
-		} else if f, err := v.Float64(); err == nil && f == math.Trunc(f) {
-			n = int64(f)
+		} else if f, err := v.Float64(); err == nil {
+			return floatToInt(f, bits)
 		} else {
 			return 0, fmt.Errorf("livewire: %s is not a whole number", v)
 		}
 	case float64:
-		if v != math.Trunc(v) {
-			return 0, fmt.Errorf("livewire: %v is not a whole number", v)
-		}
-		n = int64(v)
+		return floatToInt(v, bits)
 	case int64:
 		n = v
 	case int:
@@ -607,10 +604,11 @@ func toInt(value any, bits int) (int64, error) {
 		i, err := strconv.ParseInt(s, 10, 64)
 		if err != nil {
 			f, ferr := strconv.ParseFloat(s, 64)
-			if ferr != nil || f != math.Trunc(f) {
+			if ferr != nil {
 				return 0, fmt.Errorf("livewire: %q is not a whole number", v)
 			}
-			i = int64(f)
+
+			return floatToInt(f, bits)
 		}
 		n = i
 	default:
@@ -624,6 +622,43 @@ func toInt(value any, bits int) (int64, error) {
 	}
 
 	return n, nil
+}
+
+// floatToInt converts a whole number to an integer of the given size. Go
+// leaves the conversion of a float outside int64's range undefined, so the
+// range is checked first.
+func floatToInt(f float64, bits int) (int64, error) {
+	if f != math.Trunc(f) {
+		return 0, fmt.Errorf("livewire: %v is not a whole number", f)
+	}
+	if limit := math.Ldexp(1, bits-1); f < -limit || f >= limit {
+		return 0, fmt.Errorf("livewire: %v is out of range", f)
+	}
+
+	return int64(f), nil
+}
+
+// toUint is toInt for unsigned integers, whose upper half int64 can't hold.
+func toUint(value any) (uint64, error) {
+	var s string
+	switch v := value.(type) {
+	case json.Number:
+		s = v.String()
+	case string:
+		s = strings.TrimSpace(v)
+	}
+	if n, err := strconv.ParseUint(s, 10, 64); err == nil {
+		return n, nil
+	}
+	n, err := toInt(value, 64)
+	if err != nil {
+		return 0, err
+	}
+	if n < 0 {
+		return 0, fmt.Errorf("livewire: %d is out of range", n)
+	}
+
+	return uint64(n), nil
 }
 
 func toFloat(value any) (float64, error) {
