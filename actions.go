@@ -37,8 +37,11 @@ func (lw *Livewire) callMethods(r *web.Request, w Wired, calls []callPayload) ([
 		if resp, ok := result.(*web.Response); ok {
 			// A redirect response from an action redirects the browser,
 			// and takes the response's place among the returns.
-			if location := resp.Header.Get("Location"); location != "" {
-				c.Redirect(location)
+			// It is nil when the action failed or had nowhere to go.
+			if resp != nil {
+				if location := resp.Header.Get("Location"); location != "" {
+					c.Redirect(location)
+				}
 			}
 			result = nil
 		}
