@@ -271,7 +271,11 @@ func keyString(k reflect.Value) (string, error) {
 
 // marshalGeneric dehydrates a value through its own JSON or text encoding.
 func marshalGeneric(v reflect.Value) (any, error) {
-	raw, err := json.Marshal(v.Interface())
+	// Encode through a pointer, or a MarshalJSON with a pointer receiver, such
+	// as big.Int's, is never called.
+	ptr := reflect.New(v.Type())
+	ptr.Elem().Set(v)
+	raw, err := json.Marshal(ptr.Interface())
 	if err != nil {
 		return nil, err
 	}

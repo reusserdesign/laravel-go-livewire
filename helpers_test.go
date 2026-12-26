@@ -1,6 +1,7 @@
 package livewire_test
 
 import (
+	"slices"
 	"testing"
 	"testing/fstest"
 
@@ -50,8 +51,19 @@ var testViews = fstest.MapFS{
 func newApp(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	t.Helper()
 
+	return newAppWith(t, livewire.Definition{}, with...)
+}
+
+// newAppWith is newApp with one more component, def, that a single test uses.
+func newAppWith(t testing.TB, def livewire.Definition, with ...laraveltest.Option) *laraveltest.Client {
+	t.Helper()
+	components := slices.Clone(testComponents)
+	if def.Name != "" {
+		components = append(components, def)
+	}
+
 	return laraveltest.New(t, laravel.Options{
-		Packages: []laravel.Package{livewire.New(livewire.Components(testComponents...))},
+		Packages: []laravel.Package{livewire.New(livewire.Components(components...))},
 		Views:    testViews,
 		Routes: laravel.Routes{
 			Web: func(route *routing.Router, _ *config.Config) {
