@@ -255,18 +255,35 @@ func bindUploads(ctx context.Context, w Wired) {
 	if err != nil {
 		return
 	}
-	for _, p := range propsOf(state.Type()) {
-		switch v := state.FieldByIndex(p.Index).Interface().(type) {
-		case *TemporaryUpload:
-			if v != nil {
-				v.ctx = ctx
-			}
-		case []*TemporaryUpload:
-			for _, u := range v {
-				if u != nil {
-					u.ctx = ctx
-				}
-			}
+	bindUploadsIn(ctx, state)
+}
+
+// bindUploadsIn binds the uploads anywhere below v, such as in a nested form
+// struct.
+func bindUploadsIn(ctx context.Context, v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if v.IsNil() {
+			return
+		}
+		if u, ok := v.Interface().(*TemporaryUpload); ok {
+			u.ctx = ctx
+
+			return
+		}
+		bindUploadsIn(ctx, v.Elem())
+	case reflect.Struct:
+		for _, p := range propsOf(v.Type()) {
+			bindUploadsIn(ctx, v.FieldByIndex(p.Index))
+		}
+	case reflect.Slice, reflect.Array:
+		for i := range v.Len() {
+			bindUploadsIn(ctx, v.Index(i))
+		}
+	case reflect.Map:
+		iter := v.MapRange()
+		for iter.Next() {
+			bindUploadsIn(ctx, iter.Value())
 		}
 	}
 }
